@@ -1,0 +1,6 @@
+# Bộ cài chạy trên Linux: tệp .sh phải giữ LF dù clone trên Windows.
+* text=auto eol=lf
+*.smx binary
+*.syso binary
+*.woff2 binary
+*.png binary

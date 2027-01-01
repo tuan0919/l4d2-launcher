@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>L4D2 Launcher</title>
+<link rel="icon" href="logo.png">
+<script src="prefs.js"></script>
+<script src="en.js"></script>
+<script src="en-config.js"></script>
+<script src="i18n.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="side" hidden>
+  <a class="brand" href="#servers"><img src="logo.png" alt="" width="34" height="34"><span>L4D2 Launcher</span></a>
+  <nav aria-label="Mục chính">
+    <a href="#servers"><svg class="i"><use href="icons.svg#server"/></svg><span>Máy chủ</span></a>
+    <a href="#monitor"><svg class="i"><use href="icons.svg#activity"/></svg><span>Theo dõi</span></a>
+    <a href="#plugins"><svg class="i"><use href="icons.svg#puzzle"/></svg><span>Plugin</span></a>
+    <a href="#addons"><svg class="i"><use href="icons.svg#package"/></svg><span>Addon</span></a>
+    <a href="#config"><svg class="i"><use href="icons.svg#sliders-horizontal"/></svg><span>Cấu hình</span></a>
+    <a href="#storage"><svg class="i"><use href="icons.svg#hard-drive"/></svg><span>Ổ lưu trữ</span></a>
+    <a href="#deploys"><svg class="i"><use href="icons.svg#rocket"/></svg><span>Deploy</span><b id="badge" hidden></b></a>
+    <a href="#account"><svg class="i"><use href="icons.svg#user-round"/></svg><span>Tài khoản</span></a>
+  </nav>
+  <a id="purse" href="#deploys" title="Xem chi phí"></a>
+  <button type="button" id="side-topup" class="small" data-act="topup"><svg class="i"><use href="icons.svg#wallet"/></svg>Nạp tiền</button>
+  <div class="prefs" data-prefs></div>
+  <button type="button" id="version" class="link" data-act="news" title="Nhật ký cập nhật"></button>
+</aside>
+<div id="page">
+  <div id="alert" role="alert" hidden></div>
+  <div id="update" role="status" hidden></div>
+  <main id="view"><p class="muted">Đang mở…</p></main>
+</div>
+
+<dialog id="dlg-new" aria-labelledby="new-title">
+  <form id="form-new" autocomplete="off">
+    <h2 id="new-title">Tạo server mới</h2>
+    <label for="n-name">Tên server</label>
+    <input id="n-name" name="name" maxlength="48" required placeholder="Ví dụ: Nhà của Zoey">
+    <p class="hint">Tên này hiện trong danh sách server của game.</p>
+    <label for="n-region">Nơi đặt máy</label>
+    <select id="n-region" name="region" disabled></select>
+    <p class="hint">Ổ lưu trữ chỉ gắn được vào máy cùng khu vực với nó.</p>
+    <fieldset>
+      <legend>Cấu hình máy</legend>
+      <div id="plans"></div>
+      <div id="hw" class="hw" hidden></div>
+    </fieldset>
+    <label for="n-pass">Mật khẩu vào server</label>
+    <input id="n-pass" name="password" maxlength="32" pattern="[A-Za-z0-9_\-]*" title="Chữ không dấu, số, - và _">
+    <p class="hint">Để trống thì ai có địa chỉ cũng vào được.</p>
+    <label for="n-admins">SteamID của bạn</label>
+    <input id="n-admins" name="admins" placeholder="7656119… hoặc link steamcommunity.com/profiles/…">
+    <p class="hint">Để bạn có quyền admin trong game. Nhiều người thì cách nhau bằng dấu phẩy. Có thể bỏ trống.</p>
+    <div id="bill" class="bill"></div>
+    <p class="error" role="alert"></p>
+    <footer><button type="button" class="ghost" data-close>Huỷ</button><button id="n-go" class="primary" disabled>Tạo server</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-ask" aria-labelledby="ask-title">
+  <form id="form-ask" autocomplete="off">
+    <h2 id="ask-title"></h2>
+    <div id="ask-body"></div>
+    <div id="ask-name" hidden><label for="a-name"></label><input id="a-name"></div>
+    <div id="ask-totp" hidden><label for="a-totp">Mã xác thực 2 lớp (6 số)</label><input id="a-totp" inputmode="numeric" maxlength="8"></div>
+    <p class="error" role="alert"></p>
+    <footer><button type="button" class="ghost" data-close>Huỷ</button><button id="ask-go"></button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-news" aria-labelledby="news-title">
+  <h2 id="news-title"></h2>
+  <div id="news-list"></div>
+  <footer id="news-foot"></footer>
+</dialog>
+
+<dialog id="dlg-topup" aria-labelledby="topup-title">
+  <form id="form-topup" autocomplete="off">
+    <h2 id="topup-title">Nạp tiền CloudFly</h2>
+    <div id="topup-pick">
+      <div id="amounts" class="amounts"></div>
+      <label for="topup-amount">Số tiền (đồng)</label>
+      <input id="topup-amount" maxlength="14" required aria-describedby="topup-after topup-tip">
+      <p class="hint" id="topup-tip">Từ 20.000 đ tới 50.000.000 đ. Gõ tắt được: 150k, 1,5tr.</p>
+      <div id="topup-days" class="days" hidden><label for="topup-n">Hoặc nạp đủ để chạy</label><input id="topup-n" type="number" min="1" max="365" step="1"><span>ngày</span></div>
+      <p class="hint" id="topup-after"></p>
+      <p class="hint">Bấm tiếp, CloudFly sẽ lập một hoá đơn chờ thanh toán trong tài khoản của bạn. Chưa chuyển khoản thì chưa mất tiền.</p>
+    </div>
+    <div id="topup-pay" hidden></div>
+    <p class="error" role="alert"></p>
+    <footer id="topup-foot"></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-log" class="wide" aria-labelledby="log-title">
+  <h2 id="log-title"></h2>
+  <div id="log-steps"></div>
+  <pre id="log-text" tabindex="0"></pre>
+  <footer><button type="button" class="ghost" id="log-copy"><svg class="i"><use href="icons.svg#copy"/></svg>Chép nhật ký</button><button type="button" data-close>Đóng</button></footer>
+</dialog>
+
+<dialog id="dlg-raw" class="wide" aria-labelledby="raw-title">
+  <h2 id="raw-title"></h2>
+  <p class="hint">Sửa trực tiếp file config của plugin. Thay đổi có tác dụng khi server đổi map hoặc khởi động lại.</p>
+  <textarea id="raw-text" spellcheck="false" aria-labelledby="raw-title"></textarea>
+  <p class="error" role="alert"></p>
+  <footer><button type="button" class="ghost" data-close>Huỷ</button><button type="button" class="primary" data-act="raw-save"><svg class="i"><use href="icons.svg#save"/></svg>Lưu file</button></footer>
+</dialog>
+
+<div id="tip" hidden></div>
+<div id="toast" role="status" popover="manual"></div>
+<script src="config-data.js"></script>
+<script src="app.js"></script>
+<script src="manage.js"></script>
+<script src="monitor.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2027-01-01",
+    "important": true,
+    "vi": [
+      "Bản đầu tiên có đánh số phiên bản. Từ giờ app tự kiểm tra bản mới và báo cho bạn.",
+      "Tạo server: tự chọn dòng máy, số vCPU, RAM và ổ đĩa, xem giá ngay khi chỉnh. Ba gói có sẵn vẫn còn.",
+      "Nạp tiền: nhập số tiền bất kỳ, gõ tắt được (150k, 1,5tr), hoặc nhập số ngày muốn chạy để app tính giúp.",
+      "Tab Theo dõi mới: xem CPU, RAM, mạng, tickrate, người chơi và log theo thời gian thực, kèm biểu đồ 7 ngày. Server đang có thì bấm Cài bộ đo một lần.",
+      "Có nhật ký cập nhật, xem ở trang Tài khoản."
+    ],
+    "en": [
+      "First numbered version. From now on the app checks for new versions and tells you.",
+      "New server: pick the machine line, vCPUs, RAM and disk yourself and see the price as you adjust. The three ready-made plans are still there.",
+      "Top up: enter any amount, use shorthand (150k, 1.5m), or enter how many days you want to run and the app works it out.",
+      "New Monitor tab: CPU, RAM, network, tickrate, players and logs in real time, with 7 days of charts. For a server you already have, press Install monitor once.",
+      "There is now a changelog, on the Account page."
+    ]
+  }
+]
