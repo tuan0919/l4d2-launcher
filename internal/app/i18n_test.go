@@ -80,7 +80,7 @@ func sourceStrings(t *testing.T) map[string]string {
 	for _, m := range reEcho.FindAllStringSubmatch(read("payload/metrics.sh"), -1) {
 		add(m[1], "metrics.sh")
 	}
-	for _, f := range []string{"ui/app.js", "ui/manage.js", "ui/monitor.js"} {
+	for _, f := range []string{"ui/app.js", "ui/manage.js", "ui/workshop.js", "ui/monitor.js"} {
 		for _, m := range reT.FindAllStringSubmatch(read(f), -1) {
 			out[strings.ReplaceAll(strings.Trim(m[1], "'"), `\'`, "'")] = f // kể cả câu không dấu như "Chung"
 		}

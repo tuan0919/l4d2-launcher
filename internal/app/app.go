@@ -27,6 +27,7 @@ type Options struct {
 	RemoteDir   string
 	Payload     fs.FS
 	SteamAPI    string
+	WorkshopURL string
 	Poll        time.Duration
 	VerifyTries int
 	DiskWait    time.Duration // chờ bao lâu mới tháo lại ổ của lần deploy đã dừng
@@ -50,7 +51,7 @@ type App struct {
 	links   map[string]*link
 	linking sync.Map // server ID -> *sync.Mutex
 	editing sync.Map // server ID -> *sync.Mutex, giữ khi đang sửa file cấu hình
-	titles  sync.Map // ID Workshop -> tên addon
+	items   sync.Map // ID Workshop -> cachedItem
 	paying  sync.Mutex
 
 	liveMu     sync.Mutex
@@ -79,6 +80,9 @@ func New(o Options) (*App, error) {
 	}
 	if o.RemoteDir == "" {
 		o.RemoteDir = "/root/l4d2-launcher"
+	}
+	if o.WorkshopURL == "" {
+		o.WorkshopURL = "https://steamcommunity.com"
 	}
 	if o.SteamAPI == "" {
 		o.SteamAPI = "https://api.steampowered.com"

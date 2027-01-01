@@ -16,12 +16,12 @@ say() { # mỗi dòng ở stdin là một lệnh console; dòng "@2" là chờ 2
   done
 }
 
-console_read() { # gõ các lệnh ở stdin rồi in phần console.log mới
-  local n
+console_read() { # [số byte cũ in kèm]; gõ các lệnh ở stdin rồi in phần console.log mới
+  local n old=${1:-100}
   n=$(stat -c%s console.log 2>/dev/null) || { echo "Game chưa ghi nhật ký console." >&2; return 1; }
   say || return 1
   sleep 1.5
-  tail -c +$((n > 100 ? n - 99 : 1)) console.log | head -c 32768
+  tail -c +$((n > old ? n - old + 1 : 1)) console.log | head -c 32768
 }
 
 files_get() { # đóng gói tar các file có thật, bỏ qua file thiếu

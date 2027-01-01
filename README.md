@@ -19,8 +19,9 @@ App Windows giúp người không rành kỹ thuật tự thuê máy trên [Clou
 | --- | --- |
 | Máy chủ | Xem tình trạng, vào chơi, khởi động lại game, cập nhật, bật/tắt/xoá máy |
 | Plugin | Bật/tắt plugin, thêm hoặc gỡ file `.smx` |
-| Addon | Tải lên `.vpk`, tải từ Steam Workshop, xoá addon |
-| Cấu hình | Tên và mật khẩu server, đổi map, số người, quái, sát thương, thông báo, sửa file cvar |
+| Addon | Tìm và cài từ Steam Workshop, tải lên `.vpk`, báo và cập nhật addon có bản mới, xoá addon |
+| Cấu hình | Tên và mật khẩu server, đổi map, số người, quái, sát thương, thông báo, quản trị viên và người bị cấm, sửa file cvar |
+| Lệnh | Gõ lệnh console của server game, xem kết quả |
 | Ổ lưu trữ | Ổ Block Storage: tình trạng, dung lượng đã dùng, bản game trong ổ, giá và hạn trả tiền |
 | Deploy | Số dư, tiền mỗi giờ, còn chạy được bao lâu, máy nào đang deploy, lịch sử và nhật ký |
 | Tài khoản | API key, ngôn ngữ (Việt/Anh), giao diện sáng/tối/theo Windows |
@@ -116,7 +117,8 @@ Lệnh in ra địa chỉ giao diện và API key giả. Không có máy thật 
 | `internal/app/topup.go`, `internal/cloudfly/billing.go` | Nạp tiền: lập hoá đơn, đọc thông tin chuyển khoản, chờ tiền về |
 | `internal/app/manage.go` | Tab Plugin |
 | `internal/app/config.go`, `cfgfile.go` | Tab Cấu hình, đọc và sửa file `.cfg` |
-| `internal/app/addons.go` | Tab Addon, tải từ Steam Workshop |
+| `internal/app/addons.go`, `workshop.go` | Tab Addon, tìm và tải từ Steam Workshop |
+| `internal/app/people.go` | Quản trị viên, người bị cấm, tab Lệnh |
 | `internal/app/payload/install.sh` | Bộ cài chạy trên VPS, chạy lại nhiều lần được |
 | `internal/app/payload/disk.sh` | Cất bản game vào ổ lưu trữ và chép ra |
 | `internal/app/payload/game.sh` | Các lệnh app gọi khi quản lý server (đọc/ghi cấu hình, addon, gửi lệnh vào game) |

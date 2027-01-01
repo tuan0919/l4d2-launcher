@@ -75,7 +75,7 @@ func main() {
 		l := fmt.Sprintf(`[{"version":%q,"date":"2027-02-01","important":%v,"vi":["Thay đổi thử một.","Thay đổi thử hai."],"en":["Test change one.","Test change two."]}]`, *next, strings.HasSuffix(*next, ".0"))
 		repo = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, l) })).URL
 	}
-	a, err := app.New(app.Options{UpdateRepo: repo, ContentAPI: w.GitHub.URL, ContentTick: 5 * time.Second, Dir: *dir, APIBase: w.API.URL, SteamAPI: w.Steam.URL, QRBase: w.QR.URL, SSHPort: w.SSHPort, GamePort: w.GamePort, Poll: time.Second,
+	a, err := app.New(app.Options{UpdateRepo: repo, ContentAPI: w.GitHub.URL, ContentTick: 5 * time.Second, Dir: *dir, APIBase: w.API.URL, SteamAPI: w.Steam.URL, WorkshopURL: w.Steam.URL, QRBase: w.QR.URL, SSHPort: w.SSHPort, GamePort: w.GamePort, Poll: time.Second,
 		OpenURL: func(u string) error { fmt.Println("MỞ", u); return nil }})
 	if err != nil {
 		panic(err)

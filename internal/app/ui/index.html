@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.steamusercontent.com https://steamuserimages-a.akamaihd.net">
 <title>L4D2 Launcher</title>
 <link rel="icon" href="logo.png">
 <script src="prefs.js"></script>
@@ -21,6 +21,7 @@
     <a href="#plugins"><svg class="i"><use href="icons.svg#puzzle"/></svg><span>Plugin</span></a>
     <a href="#addons"><svg class="i"><use href="icons.svg#package"/></svg><span>Addon</span></a>
     <a href="#config"><svg class="i"><use href="icons.svg#sliders-horizontal"/></svg><span>Cấu hình</span></a>
+    <a href="#console"><svg class="i"><use href="icons.svg#terminal"/></svg><span>Lệnh</span></a>
     <a href="#storage"><svg class="i"><use href="icons.svg#hard-drive"/></svg><span>Ổ lưu trữ</span></a>
     <a href="#deploys"><svg class="i"><use href="icons.svg#rocket"/></svg><span>Deploy</span><b id="badge" hidden></b></a>
     <a href="#account"><svg class="i"><use href="icons.svg#user-round"/></svg><span>Tài khoản</span></a>
@@ -117,6 +118,7 @@
 <script src="config-data.js"></script>
 <script src="app.js"></script>
 <script src="manage.js"></script>
+<script src="workshop.js"></script>
 <script src="monitor.js"></script>
 </body>
 </html>

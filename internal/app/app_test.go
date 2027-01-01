@@ -36,7 +36,7 @@ func newRig(t *testing.T) *rig {
 }
 
 func (r *rig) boot() {
-	o := Options{Dir: r.dir, APIBase: r.w.API.URL, SteamAPI: r.w.Steam.URL, QRBase: r.w.QR.URL, SSHPort: r.w.SSHPort, GamePort: r.w.GamePort,
+	o := Options{Dir: r.dir, APIBase: r.w.API.URL, SteamAPI: r.w.Steam.URL, WorkshopURL: r.w.Steam.URL, QRBase: r.w.QR.URL, SSHPort: r.w.SSHPort, GamePort: r.w.GamePort,
 		Poll: 15 * time.Millisecond, VerifyTries: 1, DiskWait: time.Nanosecond, OpenURL: func(u string) error { r.opened = u; return nil }}
 	if r.opts != nil {
 		r.opts(&o)

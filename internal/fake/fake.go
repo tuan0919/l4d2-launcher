@@ -51,7 +51,8 @@ type Plugin struct {
 
 type World struct {
 	API               *httptest.Server
-	Steam             *httptest.Server // API Workshop của Steam
+	Steam             *httptest.Server // API và trang Workshop của Steam
+	AddonTimes        map[string]int64 // ngày sửa file addon; không có thì là bây giờ
 	QR                *httptest.Server // nơi vẽ mã VietQR
 	SSHPort, GamePort string
 	StepTime          time.Duration
@@ -126,6 +127,7 @@ func New() *World {
 		}}
 	w.API = httptest.NewServer(http.HandlerFunc(w.api))
 	w.QR = httptest.NewServer(http.HandlerFunc(qrImage))
+	w.AddonTimes = map[string]int64{}
 	w.Steam = httptest.NewServer(http.HandlerFunc(steamAPI))
 	w.GitHub = httptest.NewServer(http.HandlerFunc(w.github))
 	w.closers = append(w.closers, w.GitHub.Close, w.Steam.Close, w.QR.Close, w.API.Close)
@@ -449,6 +451,8 @@ func (w *World) exec(sc *ssh.ServerConn, cmd string, ch ssh.Channel) (code uint3
 		return w.plugin(cmd, ch)
 	case strings.Contains(cmd, "console_read()"):
 		return w.game(cmd, ch)
+	case strings.HasPrefix(strings.TrimSpace(cmd), "curl "): // máy chủ không mở được trang ngoài
+		return 22
 	case strings.Contains(cmd, ".launcher-upload"):
 		name := strings.ReplaceAll(cmd, `'\''`, "'")
 		name = reVPK.FindStringSubmatch(name)[1]

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const ui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'internal', 'app', 'ui');
 const from = process.argv[2];
-const names = `server rocket user-round puzzle package sliders-horizontal plus play layout-dashboard rotate-cw download power trash-2
+const names = `server rocket user-round puzzle package sliders-horizontal plus play terminal layout-dashboard rotate-cw download power trash-2
 file-text copy external-link log-out sun moon monitor languages wallet key-round search upload map check x triangle-alert info flame
 clock users map-pin cpu gamepad-2 shield wrench sparkles save undo-2 link skull bell crosshair bot heart-pulse history lock
 refresh-cw globe swords hard-drive library list pencil circle-check circle-x circle-dot tag hourglass credit-card cloud`.split(/\s+/);

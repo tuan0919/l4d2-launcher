@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2027-01-02",
+    "important": false,
+    "vi": [
+      "Tìm addon ngay trong app: tab Addon có thêm trang Workshop, có ảnh, lọc theo loại, sắp xếp, bấm là cài thẳng lên server.",
+      "Addon đã cài có ảnh và nút mở trang Steam. Addon nào có bản mới trên Workshop thì app báo, bấm là cập nhật.",
+      "Tab Lệnh: gõ lệnh console của server game và xem kết quả, có sẵn nút cho các lệnh hay dùng.",
+      "Cấu hình có thêm mục Quản trị và cấm: thêm bớt quản trị viên và người bị cấm bằng SteamID."
+    ],
+    "en": [
+      "Find addons inside the app: the Addons tab now has a Workshop page with pictures, types and sorting, and installs straight to the server.",
+      "Installed addons show a picture and a button for their Steam page. The app tells you when one has a newer version and updates it in one click.",
+      "Console tab: type game server console commands and see the output, with buttons for the common ones.",
+      "Config has a new Admins and bans section: manage admins and banned players by SteamID."
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2027-01-01",
     "important": false,

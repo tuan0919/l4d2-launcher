@@ -1,7 +1,7 @@
 'use strict';
 // Ba tab quản lý server: Plugin, Addon, Cấu hình. Dùng chung các hàm của app.js.
 // HTML ở đây chỉ phụ thuộc M (dữ liệu đã tải + phần đang sửa), nên vẽ lại theo nhịp không mất chữ đang gõ.
-const fresh = id => ({id, data: {}, err: {}, busy: {}, edits: {}, q: {}, tab: 'server', elite: 'general', file: 'coop.cfg', block: 'default', reload: true, kind: 'all', urls: '', job: null, stale: false});
+const fresh = id => ({id, data: {}, err: {}, busy: {}, edits: {}, q: {}, tab: 'server', elite: 'general', file: 'coop.cfg', block: 'default', reload: true, kind: 'all', urls: '', con: [], cmd: '', sending: false, shop: false, ws: {q: '', sort: 'trend', tag: '', page: 1}, people: {}, job: null, stale: false});
 let M = fresh('');
 
 const usable = () => S.servers.filter(s => s.ready && s.status !== 'GONE');
@@ -18,6 +18,7 @@ const forget = (...keys) => keys.forEach(k => { delete M.data[k]; delete M.err[k
 const wait = (key, what) => M.err[key]
   ? `<div class="note">${ic('triangle-alert')}<div>${esc(M.err[key])}<br>${btn('again', key, t('Thử lại'), 'link')}</div></div>`
   : `<p class="muted">${what}</p>`;
+const stamp = s => new Date(s * 1000).toLocaleDateString(LOCALE, {day: '2-digit', month: '2-digit', year: 'numeric'});
 const size = n => n >= 1 << 30 ? (n / (1 << 30)).toLocaleString(LOCALE, {maximumFractionDigits: 1}) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toLocaleString(LOCALE, {maximumFractionDigits: 1}) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const has = (q, ...texts) => !q || q.toLowerCase().split(/\s+/).every(w => texts.some(x => x && x.toLowerCase().includes(w)));
 const find = (key, label) => `<div class="find">${ic('search')}<input type="search" data-in="q" data-id="${key}" data-k="q:${key}" value="${esc(M.q[key])}" placeholder="${label}" aria-label="${label}" spellcheck="false"></div>`;
@@ -96,16 +97,20 @@ const mapBtn = (m, label) => btn('map', m, `<span>${esc(label ?? m)}</span>${S.s
 const jobBar = () => M.job ? `<div class="card"><p><b>${esc(M.job.title)}</b></p><div class="bar"><i style="width:${M.job.pct}%"></i></div><p class="muted">${esc(M.job.note)}</p></div>` : '';
 
 views.addons = () => frame(t('Addon'), () => {
-  const add = `<details data-k="ws" class="card"><summary>${ic('cloud')}${t('Thêm từ Steam Workshop')}</summary><label for="ws-urls">${t('Dán link hoặc ID, mỗi dòng một cái')}</label>
+  const nav = `<div class="tabs" role="group" aria-label="${t('Addon')}">${[['', 'package', t('Đã cài')], ['shop', 'cloud', t('Tìm trên Workshop')]].map(([k, icon, l]) => `<button type="button" data-act="addon-tab" data-id="${k}" data-k="addon-tab:${k}" aria-pressed="${!!k === M.shop}">${ic(icon)}${l}</button>`).join('')}</div>`;
+  if (M.shop) return nav + jobBar() + shop();
+  const add = `<details data-k="ws" class="card"><summary>${ic('link')}${t('Thêm bằng link Workshop')}</summary><label for="ws-urls">${t('Dán link hoặc ID, mỗi dòng một cái')}</label>
     <textarea id="ws-urls" rows="3" spellcheck="false" data-in="urls" data-k="urls" placeholder="https://steamcommunity.com/sharedfiles/filedetails/?id=…">${esc(M.urls)}</textarea>
     <p class="hint">${t('Dán được cả link bộ sưu tập (collection). Người chơi cũng cần đăng ký map đó trên Workshop để vào chơi.')}</p><div class="acts">${btn('ws-add', '', t('Tải về server'), 'primary', !!M.job, 'download')}</div></details>`;
   const d = need('addons', () => srv('GET', 'addons'));
-  if (!d) return jobBar() + add + wait('addons', t('Đang đọc danh sách addon…'));
+  if (!d) return nav + jobBar() + add + wait('addons', t('Đang đọc danh sách addon…'));
   const isMap = a => a.type === 'map', maps = d.addons.filter(isMap).length, q = M.q.addons;
   const list = d.addons.filter(a => (M.kind === 'all' || isMap(a) === (M.kind === 'map')) && has(q, a.name, a.displayName, ...(a.maps || []))).sort((a, b) => isMap(b) - isMap(a) || String(a.displayName || a.name).localeCompare(b.displayName || b.name));
   const tools = `<div class="tools">${find('addons', t('Tìm addon hoặc map'))}${seg('kind', M.kind, [['all', t('Tất cả %s', d.addons.length), t('Tất cả')], ['map', t('Map %s', maps), 'Map'], ['mod', t('Mod %s', d.addons.length - maps), 'Mod']])}${btn('addon-up', '', t('Tải lên file .vpk'), 'primary', !!M.job, 'upload')}</div>`;
-  return tools + jobBar() + add + (list.length ? `<div class="list">` + list.map(a => `<div><span class="lead">${ic(isMap(a) ? 'map' : 'package')}</span><span class="txt"><b>${esc(a.displayName || a.name)}</b><small>${esc([a.name !== a.displayName && a.name, size(a.size), a.workshopId && 'Workshop ' + a.workshopId].filter(Boolean).join(', '))}</small>
-      ${a.maps?.length ? `<span class="chips">${a.maps.map(m => mapBtn(m.name ?? m)).join('')}</span>` : ''}</span>${btn('addon-del', a.name, t('Xoá'), 'ghost del', false, 'trash-2')}</div>`).join('') + '</div>'
+  const old = d.addons.filter(a => a.outdated);
+  const news = old.length ? `<div class="card newer"><p><b>${t('%s addon có bản mới trên Workshop', old.length)}</b></p>${btn('addon-renew', '', t('Cập nhật tất cả'), 'primary', !!M.job, 'download')}</div>` : '';
+  return nav + tools + jobBar() + news + add + (list.length ? `<div class="list">` + list.map(a => `<div>${a.preview ? thumb(a.preview) : `<span class="lead">${ic(isMap(a) ? 'map' : 'package')}</span>`}<span class="txt"><b>${esc(a.displayName || a.name)}</b><small>${esc([a.name !== a.displayName && a.name, size(a.size), a.workshopId && 'Workshop ' + a.workshopId].filter(Boolean).join(', '))}</small>${a.outdated ? `<small class="late">${t('Có bản mới, cập nhật ngày %s', stamp(a.updated))}</small>` : ''}
+      ${a.maps?.length ? `<span class="chips">${a.maps.map(m => mapBtn(m.name ?? m)).join('')}</span>` : ''}</span>${a.outdated ? btn('addon-renew', a.workshopId, t('Cập nhật'), '', !!M.job, 'download') : ''}${a.workshopId ? btn('ws-page', a.workshopId, t('Trang Steam'), 'ghost', false, 'external-link') : ''}${btn('addon-del', a.name, t('Xoá'), 'ghost del', false, 'trash-2')}</div>`).join('') + '</div>'
     : `<p class="muted" style="margin-top:14px">${d.addons.length ? t('Không có addon nào khớp.') : t('Server chưa có addon nào. Tải lên file .vpk, hoặc thêm từ Steam Workshop.')}</p>`);
 });
 
@@ -123,7 +128,7 @@ const SERVER = [
   {k: 'sv_contact', t: 'text', l: t('Liên hệ chủ server'), d: t('Email hoặc link nhóm. Mọi người đều xem được.')},
 ];
 const SECTIONS = [['server', 'server', t('Cơ bản')], ['maps', 'map', t('Đổi map')], ['slots', 'users', t('Số người chơi')], ['bots', 'skull', t('Quái đặc biệt')], ['elite', 'flame', t('Quái Elite')],
-  ['damage', 'crosshair', t('Sát thương')], ['notify', 'bell', t('Thông báo')], ['incapped', 'heart-pulse', t('Khi bị gục')], ['all', 'list', t('Tất cả')]];
+  ['damage', 'crosshair', t('Sát thương')], ['notify', 'bell', t('Thông báo')], ['incapped', 'heart-pulse', t('Khi bị gục')], ['people', 'shield', t('Quản trị và cấm')], ['all', 'list', t('Tất cả')]];
 const SI = {smoker: 'Smoker', boomer: 'Boomer', hunter: 'Hunter', spitter: 'Spitter', jockey: 'Jockey', charger: 'Charger', tank: 'Tank'};
 const LABEL = {}; // khoá -> field, để hộp xem lại ghi đúng tên ô
 const csv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -225,13 +230,20 @@ const sections = {
     }).join('');
     return `<p class="muted" style="margin-bottom:16px">${t('Mọi file cấu hình plugin trên server. Dành cho người đã biết mình cần sửa ô nào.')}</p>` + (html ? `<div class="list top">${html}</div>` : none(''));
   },
+  people() {
+    const d = need('people', () => srv('GET', 'people'));
+    if (!d) return wait('people', t('Đang đọc danh sách…'));
+    const box = (k, title, hint) => `<section class="card"><h2><label for="ids-${k}">${title}</label></h2><p class="muted">${hint}</p><textarea id="ids-${k}" class="ids" rows="7" spellcheck="false" data-in="people" data-id="${k}" data-k="people:${k}" placeholder="STEAM_1:0:12345678">${esc(M.people[k] ?? (d[k] || []).join('\n'))}</textarea></section>`;
+    return box('admins', t('Quản trị viên'), t('Dùng được lệnh quản trị trong game: đuổi, cấm, đổi map. Chỉ thêm người bạn tin.')) + box('bans', t('Người bị cấm'), t('Không vào được server nữa. Xoá khỏi danh sách là bỏ cấm.')) +
+      `<p class="hint about">${t('Mỗi dòng một người. Nhận SteamID dạng STEAM_1:0:123, [U:1:123] hoặc 17 số, và link steamcommunity.com/profiles.')}</p><div class="acts">${btn('people', '', t('Lưu danh sách'), 'primary', !Object.keys(M.people).length, 'save')}</div>`;
+  },
 };
 
 views.config = () => frame(t('Cấu hình server'), () => {
   const nav = `<div class="tabs" role="group" aria-label="${t('Nhóm cấu hình')}">${SECTIONS.map(([k, icon, l]) => `<button type="button" data-act="tab" data-id="${k}" data-k="tab:${k}" aria-pressed="${k === M.tab}">${ic(icon)}${l}</button>`).join('')}</div>`;
-  const ready = M.tab === 'server' || M.tab === 'maps' || need('cvars', () => srv('GET', 'cvars'));
+  const ready = ['server', 'maps', 'people'].includes(M.tab) || need('cvars', () => srv('GET', 'cvars'));
   const n = Object.keys(M.edits).length, bad = Object.keys(M.edits).some(wrong);
-  return nav + `<div class="tools">${find('config', M.tab === 'maps' ? t('Tìm map') : t('Tìm ô cấu hình'))}</div>` + (ready ? sections[M.tab]() : wait('cvars', t('Đang đọc cấu hình…'))) +
+  return nav + (M.tab === 'people' ? '' : `<div class="tools">${find('config', M.tab === 'maps' ? t('Tìm map') : t('Tìm ô cấu hình'))}</div>`) + (ready ? sections[M.tab]() : wait('cvars', t('Đang đọc cấu hình…'))) +
     (n ? `<div class="savebar"><b>${t('%s ô đã sửa, chưa lưu', n)}</b>${btn('undo', '', t('Bỏ sửa'), 'ghost', false, 'undo-2')}${btn('save', '', t('Xem lại và lưu'), 'primary', bad, 'save')}</div>` : '');
 });
 
@@ -303,6 +315,12 @@ Object.assign(acts, {
   elite(k) { M.elite = k; render(); },
   open(p) { M.open = M.open === p ? '' : p; render(); },
   undo() { M.edits = {}; render(); },
+  async people() {
+    const m = M, sent = m.people;
+    m.data.people = await srv('POST', 'people', sent);
+    if (m.people === sent) m.people = {};
+    toast(t('Đã lưu danh sách.'));
+  },
   async 'plug-add'() {
     const f = await pickFile('.smx');
     if (!f) return;
@@ -368,12 +386,14 @@ document.addEventListener('input', async e => {
   const el = e.target, {in: kind, id} = el.dataset;
   if (!kind) return;
   if (kind === 'q') M.q[id] = el.value;
-  else if (kind === 'urls') { M.urls = el.value; return; }
+  else if (kind === 'urls' || kind === 'cmd') { M[kind] = el.value; return; }
+  else if (kind === 'people') M.people = {...M.people, [id]: el.value};
+  else if (kind === 'ws') return shopSet(id, el.value);
   else if (kind === 'maxp') M.maxp = el.value;
   else if (kind === 'reload') M.reload = el.checked;
   else if (kind === 'file' || kind === 'block') M[kind] = el.value;
   else if (kind === 'server') {
-    if (Object.keys(M.edits).length && !confirm(t('Bỏ các ô đã sửa mà chưa lưu?'))) { el.value = M.id; return; }
+    if ((Object.keys(M.edits).length || Object.keys(M.people).length) && !confirm(t('Bỏ các ô đã sửa mà chưa lưu?'))) { el.value = M.id; return; }
     M = fresh(el.value);
   } else if (kind === 'edit') setEdit(id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : LABEL[id].t === 'number' ? el.value.trim().replace(',', '.') : el.value);
   else if (kind === 'bit') { const bit = +LABEL[id].o[el.dataset.n][0], v = +value(id) || 0; setEdit(id, String(el.checked ? v | bit : v & ~bit)); }
@@ -394,4 +414,4 @@ async function togglePlugin(path, el) {
   try { await set(); } catch (e) { el.checked = !on; toast(e.message); }
   el.disabled = false;
 }
-addEventListener('beforeunload', e => { if (Object.keys(M.edits).length) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (Object.keys(M.edits).length || Object.keys(M.people).length) e.preventDefault(); });

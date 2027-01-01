@@ -7,11 +7,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -29,6 +26,9 @@ type Addon struct {
 	Type       string   `json:"type"` // map | addon
 	Size       int64    `json:"size"`
 	Maps       []string `json:"maps"`
+	Preview    string   `json:"preview"`
+	Updated    int64    `json:"updated"` // lần cập nhật gần nhất trên Workshop
+	Outdated   bool     `json:"outdated"`
 }
 
 const manifestPath = "addons/workshop_addons.json"
@@ -43,6 +43,7 @@ type manifest struct {
 type manifestItem struct {
 	WorkshopID string `json:"workshopId"`
 	Title      string `json:"title"`
+	Updated    int64  `json:"updated,omitempty"` // bản Workshop đã tải
 }
 
 var reWorkshopFile = regexp.MustCompile(`^workshop_(\d+)(?:_part\d+)?\.vpk$`)
@@ -62,7 +63,7 @@ func (a *App) addons(ctx context.Context, sv store.Server) ([]Addon, error) {
 		return nil, err
 	}
 	var m manifest
-	list, unknown := []Addon{}, []string{}
+	list, have, ids := []Addon{}, map[string]int64{}, []string{}
 	for _, line := range strings.Split(string(out), "\n") {
 		if b, ok := strings.CutPrefix(line, "manifest\t"); ok {
 			b, _ := base64.StdEncoding.DecodeString(b)
@@ -81,32 +82,63 @@ func (a *App) addons(ctx context.Context, sv store.Server) ([]Addon, error) {
 		x.WorkshopID, x.Title = m.Items[x.Name].WorkshopID, m.Items[x.Name].Title
 		if w := reWorkshopFile.FindStringSubmatch(x.Name); w != nil {
 			x.WorkshopID = w[1]
-			if t, ok := a.titles.Load(w[1]); ok && x.Title == "" {
-				x.Title = t.(string)
-			}
-			if x.Title == "" {
-				unknown = append(unknown, w[1])
-			}
+			// File tải từ trước chưa ghi bản nào thì lấy ngày file nằm trên máy chủ.
+			at, _ := strconv.ParseInt(f[1], 10, 64)
+			have[x.Name] = max(at, m.Items[x.Name].Updated)
+		}
+		if x.WorkshopID != "" && !slices.Contains(ids, x.WorkshopID) {
+			ids = append(ids, x.WorkshopID)
 		}
 		list = append(list, x)
 	}
-	if len(unknown) > 0 { // hỏi tên trên Steam; không được thì hiện tên file
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		items, _ := a.workshopItems(ctx, unknown)
-		for _, it := range items {
-			a.titles.Store(it.ID, it.Title)
-			for i := range list {
-				if list[i].WorkshopID == it.ID && list[i].Title == "" {
-					list[i].Title = it.Title
-				}
-			}
+	// Hỏi Steam tên, ảnh và ngày cập nhật; không được thì hiện những gì đã biết.
+	info := a.workshopInfo(ctx, ids)
+	for i := range list {
+		x := &list[i]
+		it, ok := info[x.WorkshopID]
+		if !ok {
+			continue
 		}
+		x.Title, x.Preview, x.Updated = cmp.Or(x.Title, it.Title), it.Preview, it.Updated
+		at, ours := have[x.Name]
+		x.Outdated = ours && it.Updated > at
 	}
 	for i := range list {
 		list[i].Title = cmp.Or(list[i].Title, list[i].Name)
 	}
 	return list, nil
+}
+
+type cachedItem struct {
+	workshopItem
+	at time.Time
+}
+
+// workshopInfo đọc thông tin addon từ Steam và nhớ 10 phút, để mở lại tab không phải hỏi lại.
+func (a *App) workshopInfo(ctx context.Context, ids []string) map[string]workshopItem {
+	out, ask := map[string]workshopItem{}, []string{}
+	for _, id := range ids {
+		v, ok := a.items.Load(id)
+		if ok {
+			out[id] = v.(cachedItem).workshopItem
+		}
+		if !ok || time.Since(v.(cachedItem).at) > 10*time.Minute {
+			ask = append(ask, id)
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for part := range slices.Chunk(ask, 100) {
+		items, err := a.workshopItems(ctx, part)
+		if err != nil {
+			break
+		}
+		for _, it := range items {
+			a.items.Store(it.ID, cachedItem{it, time.Now()})
+			out[it.ID] = it
+		}
+	}
+	return out
 }
 
 // vpkMaps tìm các map trong mục lục của file .vpk (gzip + base64, rỗng nếu file không có map).
@@ -191,220 +223,4 @@ func (a *App) editManifest(ctx context.Context, sv store.Server, edit func(map[s
 		return err
 	}
 	return a.writeFiles(ctx, sv, map[string]string{manifestPath: string(b)})
-}
-
-// ---- Steam Workshop ----
-
-type workshopItem struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Size  int64  `json:"fileSize"`
-}
-
-const maxWorkshop = 60
-
-var (
-	reWorkshopLink = regexp.MustCompile(`(?:[?&]id=|^)(\d{5,20})(?:$|[&#])`)
-	noWorkshop     = "Không tìm thấy addon Left 4 Dead 2 nào từ các link này."
-)
-
-// steamAPI gọi một API công khai của Steam, không cần key.
-func (a *App) steamAPI(ctx context.Context, method, count string, ids []string, out any) error {
-	form := url.Values{count: {strconv.Itoa(len(ids))}}
-	for i, id := range ids {
-		form.Set(fmt.Sprintf("publishedfileids[%d]", i), id)
-	}
-	req, err := http.NewRequestWithContext(ctx, "POST", a.opt.SteamAPI+"/ISteamRemoteStorage/"+method+"/v1/", strings.NewReader(form.Encode()))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	fail := errors.New("Không hỏi được Steam Workshop. Kiểm tra mạng rồi thử lại.")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return fail
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(out) != nil {
-		return fail
-	}
-	return nil
-}
-
-func (a *App) workshopItems(ctx context.Context, ids []string) (out []workshopItem, err error) {
-	var v struct {
-		Response struct {
-			Details []struct {
-				ID     string      `json:"publishedfileid"`
-				Result int         `json:"result"`
-				App    int         `json:"consumer_app_id"`
-				Title  string      `json:"title"`
-				Size   json.Number `json:"file_size"`
-			} `json:"publishedfiledetails"`
-		} `json:"response"`
-	}
-	if err := a.steamAPI(ctx, "GetPublishedFileDetails", "itemcount", ids, &v); err != nil {
-		return nil, err
-	}
-	for _, d := range v.Response.Details {
-		if d.Result == 1 && d.App == 550 {
-			n, _ := d.Size.Int64()
-			out = append(out, workshopItem{d.ID, strings.TrimSpace(d.Title), n})
-		}
-	}
-	return
-}
-
-// resolve đổi link addon và link bộ sưu tập thành danh sách addon.
-func (a *App) resolve(ctx context.Context, urls []string) ([]workshopItem, error) {
-	var ids []string
-	add := func(id string) {
-		if !slices.Contains(ids, id) {
-			ids = append(ids, id)
-		}
-	}
-	for _, u := range urls {
-		if m := reWorkshopLink.FindStringSubmatch(strings.TrimSpace(u)); m != nil {
-			add(m[1])
-		}
-	}
-	if len(ids) == 0 {
-		return nil, bad("%s", noWorkshop)
-	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	var v struct {
-		Response struct {
-			Details []struct {
-				ID       string `json:"publishedfileid"`
-				Children []struct {
-					ID   string `json:"publishedfileid"`
-					Type int    `json:"filetype"`
-				} `json:"children"`
-			} `json:"collectiondetails"`
-		} `json:"response"`
-	}
-	if err := a.steamAPI(ctx, "GetCollectionDetails", "collectioncount", ids, &v); err != nil {
-		return nil, err
-	}
-	for _, c := range v.Response.Details {
-		if len(c.Children) == 0 {
-			continue
-		}
-		ids = slices.DeleteFunc(ids, func(id string) bool { return id == c.ID })
-		for _, k := range c.Children {
-			if k.Type == 0 {
-				add(k.ID)
-			}
-		}
-	}
-	if len(ids) == 0 {
-		return nil, bad("%s", noWorkshop)
-	}
-	if len(ids) > maxWorkshop {
-		return nil, bad("Mỗi lần tải tối đa %d addon.", maxWorkshop)
-	}
-	items, err := a.workshopItems(ctx, ids)
-	if err == nil && len(items) == 0 {
-		err = bad("%s", noWorkshop)
-	}
-	return items, err
-}
-
-func (a *App) resolveWorkshop(r *http.Request) (any, error) {
-	var in struct{ URLs []string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	items, err := a.resolve(r.Context(), in.URLs)
-	return map[string]any{"items": items}, err
-}
-
-// lineWriter gọi f cho từng dòng nhận được.
-type lineWriter struct {
-	buf []byte
-	f   func(string)
-}
-
-func (w *lineWriter) Write(p []byte) (int, error) {
-	w.buf = append(w.buf, p...)
-	for {
-		i := bytes.IndexByte(w.buf, '\n')
-		if i < 0 {
-			return len(p), nil
-		}
-		w.f(string(w.buf[:i]))
-		w.buf = w.buf[i+1:]
-	}
-}
-
-// addWorkshop tải addon từ Workshop thẳng về máy chủ, báo tiến độ mỗi dòng một JSON.
-func (a *App) addWorkshop(w http.ResponseWriter, r *http.Request) {
-	enc := json.NewEncoder(w)
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Cache-Control", "no-store")
-	send := func(v map[string]any) { enc.Encode(v); http.NewResponseController(w).Flush() }
-	maps, err := a.fetchWorkshop(r, send)
-	if err != nil {
-		send(map[string]any{"error": err.Error()})
-		return
-	}
-	send(map[string]any{"maps": maps})
-}
-
-func (a *App) fetchWorkshop(r *http.Request, send func(map[string]any)) ([]string, error) {
-	sv, err := a.readyServer(r)
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ URLs []string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	items, err := a.resolve(r.Context(), in.URLs)
-	if err != nil {
-		return nil, err
-	}
-	// Kết nối riêng: tải lâu, và đóng cửa sổ thì chỉ cắt đúng việc này.
-	c, err := a.serverConn(r.Context(), sv.ID)
-	if err != nil {
-		return nil, err
-	}
-	defer c.Close()
-	got := map[string]workshopItem{}
-	var failed error
-	for i, it := range items {
-		at := map[string]any{"index": i + 1, "total": len(items), "title": cmp.Or(it.Title, it.ID), "size": it.Size}
-		send(at)
-		out := &lineWriter{f: func(l string) {
-			if n, ok := strings.CutPrefix(l, "p "); ok {
-				at["done"], _ = strconv.ParseInt(n, 10, 64)
-				send(at)
-			} else if f, ok := strings.CutPrefix(l, "f "); ok {
-				got[f] = it
-			}
-		}}
-		if err := c.Stream(r.Context(), strings.ReplaceAll(gameSH, "\r", "")+"\nworkshop_get "+it.ID+" "+strconv.FormatInt(it.Size, 10), nil, out); err != nil {
-			failed = fmt.Errorf("%s: %w", cmp.Or(it.Title, it.ID), shellErr(err))
-			break
-		}
-	}
-	maps := []string{}
-	if len(got) > 0 { // một cái lỗi thì các cái đã tải trước đó vẫn dùng được
-		a.editManifest(r.Context(), sv, func(m map[string]manifestItem) {
-			for f, it := range got {
-				m[f] = manifestItem{it.ID, it.Title}
-			}
-		})
-		a.say(r.Context(), sv, "update_addon_paths")
-		if list, err := a.addons(r.Context(), sv); err == nil {
-			for _, x := range list {
-				if _, ok := got[x.Name]; ok {
-					maps = append(maps, x.Maps...)
-				}
-			}
-		}
-	}
-	slices.Sort(maps) // map đầu chiến dịch đứng trước
-	return maps, failed
 }
