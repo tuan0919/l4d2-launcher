@@ -31,6 +31,7 @@ func main() {
 	pay := flag.Duration("pay", 12*time.Second, "hoá đơn nạp tiền tự được trả sau chừng này")
 	next := flag.String("update", "", "giả vờ đã có bản mới này, vd 1.1.0")
 	monitor := flag.String("monitor", "", "none: server chưa có bộ đo, asleep: game đang nghỉ vì không có ai")
+	push := flag.Duration("push", 0, "sau chừng này GitHub có commit plugin và FastDL mới")
 	flag.Parse()
 	if *dir == "" {
 		*dir, _ = os.MkdirTemp("", "l4d2-mock")
@@ -62,12 +63,19 @@ func main() {
 			return nil
 		})
 	}
+	if *push > 0 {
+		time.AfterFunc(*push, func() {
+			w.Push("plugins", "Sửa lỗi Tank đứng yên")
+			w.Push("plugins", "Thêm plugin <b>thử</b>")
+			w.Push("fastdl", "Thêm âm thanh điệu nhảy mới")
+		})
+	}
 	repo := ""
 	if *next != "" {
 		l := fmt.Sprintf(`[{"version":%q,"date":"2027-02-01","important":%v,"vi":["Thay đổi thử một.","Thay đổi thử hai."],"en":["Test change one.","Test change two."]}]`, *next, strings.HasSuffix(*next, ".0"))
 		repo = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, l) })).URL
 	}
-	a, err := app.New(app.Options{UpdateRepo: repo, Dir: *dir, APIBase: w.API.URL, SteamAPI: w.Steam.URL, QRBase: w.QR.URL, SSHPort: w.SSHPort, GamePort: w.GamePort, Poll: time.Second,
+	a, err := app.New(app.Options{UpdateRepo: repo, ContentAPI: w.GitHub.URL, ContentTick: 5 * time.Second, Dir: *dir, APIBase: w.API.URL, SteamAPI: w.Steam.URL, QRBase: w.QR.URL, SSHPort: w.SSHPort, GamePort: w.GamePort, Poll: time.Second,
 		OpenURL: func(u string) error { fmt.Println("MỞ", u); return nil }})
 	if err != nil {
 		panic(err)

@@ -221,6 +221,7 @@ func (a *App) Handler(host, secret string) http.Handler {
 	h("POST /api/servers/{id}/power", a.power)
 	h("POST /api/servers/{id}/restart-game", a.restartGame)
 	h("POST /api/servers/{id}/update", a.updateServer)
+	h("POST /api/servers/{id}/content", a.updateContent)
 	h("POST /api/servers/{id}/play", func(r *http.Request) (any, error) {
 		sv, err := a.server(r)
 		if err != nil {
@@ -329,7 +330,7 @@ func (a *App) getState(*http.Request) (any, error) {
 	}
 	live := map[string]any{"api_error": a.apiErr, "wallet_error": a.walletErr, "disk_error": a.diskErr, "others": a.others, "refreshed_at": a.refreshed, "refreshing": a.refreshing}
 	a.liveMu.Unlock()
-	live["update"] = a.updateState(a.Prefs().Seen)
+	live["update"], live["content"] = a.updateState(a.Prefs().Seen), a.contentState()
 	a.st.View(func(s *store.State) {
 		hasToken = s.Token != ""
 		live["disks"] = diskViews(disks, s)

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,10 +55,19 @@ func stepsFor(kind string, fromDisk bool) (out []Step) {
 	if kind == "adopt" { // nhận server có sẵn: không cài gì
 		return []Step{}
 	}
-	if kind != "update" {
+	only := contentSteps(kind)
+	if kind != "update" && only == nil {
 		out = append(out, createSteps...)
 	}
 	for _, s := range installSteps {
+		if only != nil && !onlyStep(only, s.Key) {
+			continue
+		}
+		if only != nil && s.Key == "sourcemod" {
+			s.Title = "Cập nhật plugin từ GitHub"
+		} else if only != nil && s.Key == "fastdl" {
+			s.Title = "Cập nhật nội dung FastDL từ GitHub"
+		}
 		if s.Key == "game" && fromDisk {
 			s.Title = "Chép game từ ổ lưu trữ"
 		} else if s.Key == "game" && kind == "update" {
@@ -66,6 +76,17 @@ func stepsFor(kind string, fromDisk bool) (out []Step) {
 		out = append(out, s)
 	}
 	return
+}
+
+// onlyStep: bước nào có mặt khi chỉ cập nhật nội dung. Chỉ plugin mới cần khởi động lại game.
+func onlyStep(only []string, key string) bool {
+	switch key {
+	case "connect", "prepare":
+		return true
+	case "start", "finish", "verify":
+		return slices.Contains(only, "sourcemod")
+	}
+	return slices.Contains(only, key)
 }
 
 const firewallHint = "Vào my.cloudfly.vn → Cloud Firewall, cho phép chiều vào (ingress) TCP 22, TCP 80 và UDP+TCP 27015."
@@ -243,13 +264,19 @@ func (a *App) run(ctx context.Context, id string) error {
 		return err
 	}
 	defer func() { conn.Close() }()
-	a.openDisk(ctx, conn, id)
+	only := contentSteps(d.Kind)
+	if only == nil {
+		a.openDisk(ctx, conn, id)
+	}
 	conn, err = a.install(ctx, conn, id)
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && only == nil {
 		a.closeDisk(ctx, conn, id) // cài hỏng cũng tháo, để lần sau hay máy khác dùng được ổ
 	}
 	if err != nil {
 		return err
+	}
+	if only != nil && !onlyStep(only, "verify") { // chỉ FastDL: game không bị đụng tới
+		return nil
 	}
 	a.setStep(id, "verify", "Thử kết nối tới server game từ máy bạn")
 	warning := "Server đã cài xong và đang chạy, nhưng máy bạn chưa gọi được cổng game UDP 27015. " + firewallHint
@@ -483,7 +510,7 @@ func (a *App) connect(ctx context.Context, serverID string, wait time.Duration) 
 	}
 }
 
-func (a *App) bundle(sv store.Server, runID, diskID string) (*bytes.Buffer, error) {
+func (a *App) bundle(sv store.Server, runID, diskID string, only []string) (*bytes.Buffer, error) {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	add := func(name string, mode int64, b []byte) error {
@@ -512,7 +539,7 @@ func (a *App) bundle(sv store.Server, runID, diskID string) (*bytes.Buffer, erro
 	for _, kv := range [][2]string{
 		{"RUN_ID", runID}, {"SERVER_NAME", sv.Name}, {"SERVER_PASSWORD", string(sv.GamePass)},
 		{"ADMIN_IDS", strings.Join(sv.AdminIDs, " ")}, {"PUBLIC_IP", sv.IP},
-		{"GAME_DISK", diskEnv(diskID)},
+		{"GAME_DISK", diskEnv(diskID)}, {"ONLY", strings.Join(only, " ")},
 	} {
 		env.WriteString(kv[0] + "=" + remote.Quote(kv[1]) + "\n")
 	}
@@ -605,7 +632,7 @@ func (a *App) install(ctx context.Context, conn *remote.Conn, id string) (*remot
 		// xong trong lúc app tắt: vòng lặp dưới sẽ đọc kết quả
 	default:
 		runID = randHex(6)
-		b, err := a.bundle(sv, runID, d.DiskID)
+		b, err := a.bundle(sv, runID, d.DiskID, contentSteps(d.Kind))
 		if err != nil {
 			return conn, err
 		}

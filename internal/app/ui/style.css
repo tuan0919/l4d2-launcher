@@ -89,7 +89,7 @@ fieldset{border:0;margin:20px 0 0;padding:0}legend{margin-top:0}
 .purse .big{font-weight:700;font-size:40px;line-height:1.15}.purse .mid{font-weight:700;font-size:23px;line-height:1.2}
 .hp{grid-column:1/-1;height:20px;background:var(--bg);border-radius:4px;padding:3px}
 .hp i{display:block;height:100%;border-radius:2px;background:currentColor}
-.purse footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;align-items:center;color:var(--dim);font-size:13px}
+.purse footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;align-items:center;color:var(--dim);font-size:13px}.purse footer>.nowrap{flex:none}
 
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse}

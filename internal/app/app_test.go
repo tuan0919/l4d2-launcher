@@ -23,6 +23,7 @@ type rig struct {
 	dir    string
 	srv    *httptest.Server
 	opened string
+	opts   func(*Options) // chỉnh thêm trước khi mở app
 }
 
 func newRig(t *testing.T) *rig {
@@ -35,8 +36,12 @@ func newRig(t *testing.T) *rig {
 }
 
 func (r *rig) boot() {
-	a, err := New(Options{Dir: r.dir, APIBase: r.w.API.URL, SteamAPI: r.w.Steam.URL, QRBase: r.w.QR.URL, SSHPort: r.w.SSHPort, GamePort: r.w.GamePort,
-		Poll: 15 * time.Millisecond, VerifyTries: 1, DiskWait: time.Nanosecond, OpenURL: func(u string) error { r.opened = u; return nil }})
+	o := Options{Dir: r.dir, APIBase: r.w.API.URL, SteamAPI: r.w.Steam.URL, QRBase: r.w.QR.URL, SSHPort: r.w.SSHPort, GamePort: r.w.GamePort,
+		Poll: 15 * time.Millisecond, VerifyTries: 1, DiskWait: time.Nanosecond, OpenURL: func(u string) error { r.opened = u; return nil }}
+	if r.opts != nil {
+		r.opts(&o)
+	}
+	a, err := New(o)
 	if err != nil {
 		r.t.Fatal(err)
 	}

@@ -2,6 +2,8 @@
 rem Phat hanh ban moi len GitHub. So phien ban lay tu ban dau tien trong internal\app\changelog.json.
 rem   release.bat          chi build va kiem tra
 rem   release.bat publish  build roi dang len GitHub cho moi nguoi tai
+rem So phien ban: major.feature.minor. Tinh nang moi tang so giua, sua nho tang so cuoi.
+rem Chi tang major khi chu du an yeu cau.
 setlocal
 set "VER="
 cd /d "%~dp0"

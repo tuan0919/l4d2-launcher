@@ -169,11 +169,19 @@ func (a *App) fetchNews(ctx context.Context) ([]release, error) {
 }
 
 func (a *App) checkNow(r *http.Request) (any, error) {
-	if a.opt.UpdateRepo == "" {
+	var errs []error
+	if a.opt.ContentAPI != "" {
+		errs = append(errs, a.checkContent(r.Context()))
+	}
+	if a.opt.UpdateRepo != "" {
+		errs = append(errs, a.checkUpdate(r.Context()))
+	}
+	if errs == nil {
 		return nil, bad("Bản chạy thử này không kiểm tra bản mới.")
 	}
-	if err := a.checkUpdate(r.Context()); err != nil {
-		return nil, bad("%s", err)
+	if err := errors.Join(errs...); err != nil {
+		first, _, _ := strings.Cut(err.Error(), "\n") // hai kho cùng mất mạng thì một câu là đủ
+		return nil, bad("%s", first)
 	}
 	return a.updateState(a.Prefs().Seen), nil
 }

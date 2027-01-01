@@ -104,7 +104,7 @@ type Deploy struct {
 	ID           string     `json:"id"`
 	ServerID     string     `json:"server_id"`
 	ServerName   string     `json:"server_name"`
-	Kind         string     `json:"kind"` // install | update | adopt (nhận server tạo từ máy tính khác)
+	Kind         string     `json:"kind"` // install | update | plugins | fastdl | content (cả hai) | adopt (nhận server tạo từ máy tính khác)
 	Status       string     `json:"status"`
 	Step         string     `json:"step"`
 	DiskID       string     `json:"disk_id"`   // ổ lưu trữ app đã gắn cho lần deploy này
@@ -151,6 +151,8 @@ type Prefs struct {
 	Theme string `json:"theme"`
 	Dark  bool   `json:"dark"`
 	Seen  string `json:"seen"` // bản gần nhất mà người dùng đã xem nhật ký cập nhật
+	// ManualContent: không tự cập nhật plugin, FastDL lên server.
+	ManualContent bool `json:"manual_content"`
 }
 
 type Store struct {

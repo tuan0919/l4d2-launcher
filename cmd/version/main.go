@@ -18,7 +18,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	out := regexp.MustCompile(`("(?:file|product)_version": )"[^"]*"`).
+	out := regexp.MustCompile(`("(?:(?:file|product)_)?version": )"\d+\.\d+\.\d+\.\d+"`).
 		ReplaceAllString(string(old), `${1}"`+app.Version+`.0"`)
 	out = regexp.MustCompile(`("(?:File|Product)Version": )"[^"]*"`).
 		ReplaceAllString(out, `${1}"`+app.Version+`"`)

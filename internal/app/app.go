@@ -33,6 +33,8 @@ type Options struct {
 	QRBase      string        // nơi tải ảnh mã QR, chỉ đổi khi chạy thử
 	OpenURL     func(string) error
 	UpdateRepo  string          // nơi hỏi bản mới, để trống thì không kiểm tra
+	ContentAPI  string          // nơi hỏi commit mới của plugin và FastDL, để trống thì không kiểm tra
+	ContentTick time.Duration   // nhịp xem có tự cập nhật plugin, FastDL được chưa
 	OnTheme     func(dark bool) // đổi màu thanh tiêu đề cửa sổ
 }
 
@@ -61,7 +63,10 @@ type App struct {
 	walletErr  string
 	apiErr     string
 	update     updateView
-	others     int // số máy trong tài khoản không do app tạo
+	repos      map[string]*repoState // kho nội dung -> kết quả hỏi GitHub
+	revs       map[string]*revState  // server ID -> commit đang dùng
+	tried      map[string]string     // server ID + kho -> commit đã tự thử
+	others     int                   // số máy trong tài khoản không do app tạo
 	info       map[string]*steam.Info
 }
 
@@ -90,6 +95,9 @@ func New(o Options) (*App, error) {
 	if o.VerifyTries == 0 {
 		o.VerifyTries = 8
 	}
+	if o.ContentTick == 0 {
+		o.ContentTick = time.Minute
+	}
 	st, err := store.Open(o.Dir)
 	if err != nil {
 		return nil, err
@@ -97,11 +105,15 @@ func New(o Options) (*App, error) {
 	if err := os.MkdirAll(filepath.Join(o.Dir, "logs"), 0o700); err != nil {
 		return nil, err
 	}
-	a := &App{opt: o, dir: o.Dir, st: st, running: map[string]*job{}, links: map[string]*link{}, info: map[string]*steam.Info{}}
+	a := &App{opt: o, dir: o.Dir, st: st, running: map[string]*job{}, links: map[string]*link{}, info: map[string]*steam.Info{},
+		repos: map[string]*repoState{}, revs: map[string]*revState{}, tried: map[string]string{}}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.resume()
 	if o.UpdateRepo != "" {
 		go a.watchUpdates()
+	}
+	if o.ContentAPI != "" {
+		go a.watchContent()
 	}
 	return a, nil
 }

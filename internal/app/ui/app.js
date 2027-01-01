@@ -49,7 +49,7 @@ function paint(el, html) {
   if (b) { b.focus({preventScroll: true}); if (sel != null) try { b.setSelectionRange(sel, sel); } catch {} }
 }
 const ICON = {new: 'plus', log: 'file-text', 'copy-ip': 'copy', portal: 'external-link', news: 'history', 'news-new': 'sparkles', 'update-open': 'download', 'update-check': 'refresh-cw', topup: 'wallet', 'topup-open': 'external-link', refresh: 'refresh-cw', play: 'play', admin: 'layout-dashboard', retry: 'rotate-cw',
-  start: 'power', stop: 'power', restart: 'rotate-cw', update: 'download', delete: 'trash-2', logout: 'log-out', save: 'save', adopt: 'link'};
+  start: 'power', stop: 'power', restart: 'rotate-cw', update: 'download', content: 'puzzle', delete: 'trash-2', logout: 'log-out', save: 'save', adopt: 'link'};
 const btn = (act, id, label, cls = '', off = false, icon = ICON[act]) =>
   `<button type="button" data-act="${act}" data-id="${esc(id)}" data-k="${act}:${esc(id)}" class="${cls}"${off ? ' disabled' : ''}>${icon && cls !== 'link' ? ic(icon) : ''}${label}</button>`;
 
@@ -75,11 +75,28 @@ function status(s) {
 }
 
 // ---- Ngôn ngữ, sáng/tối ----
-const seg = (kind, now, list) => `<div class="seg" role="group" aria-label="${kind === 'lang' ? t('Ngôn ngữ') : t('Giao diện')}">` + list.map(([v, html, title]) =>
+const seg = (kind, now, list) => `<div class="seg" role="group" aria-label="${kind === 'lang' ? t('Ngôn ngữ') : kind === 'auto' ? t('Khi có plugin, FastDL mới') : t('Giao diện')}">` + list.map(([v, html, title]) =>
   `<button type="button" data-act="${kind}" data-id="${v}" data-k="${kind}:${v}" title="${title}" aria-label="${title}" aria-pressed="${v === now}">${html}</button>`).join('') + '</div>';
 const langSeg = full => seg('lang', LANG, [['vi', full ? 'Tiếng Việt' : 'VI', 'Tiếng Việt'], ['en', full ? 'English' : 'EN', 'English']]);
 const themeSeg = full => seg('theme', PREFS.theme, [['light', 'sun', t('Sáng')], ['dark', 'moon', t('Tối')], ['system', 'monitor', t('Theo Windows')]].map(([v, i, n]) => [v, ic(i) + (full ? n : ''), n]));
 const drawPrefs = () => document.querySelectorAll('[data-prefs]').forEach(el => paint(el, langSeg() + themeSeg()));
+
+// Plugin và FastDL lấy từ GitHub: server đang chậm hơn bao nhiêu thay đổi.
+const CONTENT = {plugins: 'plugin', fastdl: 'FastDL', content: 'plugin, FastDL'};
+const behind = id => Object.entries(S.content.servers[id] || {}).filter(([, v]) => v.count);
+const changes = n => t('%s thay đổi', n < 0 ? t('hơn 30') : n);
+function contentLine(s) {
+  const c = S.content, now = c.servers[s.id], list = behind(s.id);
+  if (!now || Object.entries(now).some(([k, v]) => !v.rev || !c.repos[k].head)) return '';
+  if (!list.length) return `<p class="hint">${t('Plugin và FastDL đang là bản mới nhất.')}</p>`;
+  const why = PREFS.manual_content ? t('Bấm Cập nhật plugin để lấy về.') : {players: t('Sẽ tự cập nhật khi không còn ai chơi.'), silent: t('Game chưa trả lời nên chưa tự cập nhật.'),
+    tried: t('Lần tự cập nhật trước chưa xong. Bấm Cập nhật plugin để thử lại.')}[c.wait[s.id]] || t('Sẽ tự cập nhật trong ít phút.');
+  return `<p class="hint">${t('Có bản mới trên GitHub: %s.', list.map(([k, v]) => `${CONTENT[k]} (${changes(v.count)})`).join(', '))} ${why}</p>`;
+}
+const headRow = k => {
+  const r = S.content.repos[k], h = r.head;
+  return `<dt>${k === 'plugins' ? t('Plugin trên GitHub') : t('FastDL trên GitHub')}</dt><dd>${h ? `${esc(h.title)}<br><small class="muted">${when(h.date)}</small>` : t('Chưa kiểm tra được')}${r.error ? `<br><small class="muted">${etr(r.error)}</small>` : ''}</dd>`;
+};
 
 // Mỗi tài khoản CloudFly chỉ có một server, kể cả khi mở app trên nhiều máy tính.
 const full = () => S.foreign.length > 0 || S.servers.some(s => s.status !== 'GONE');
@@ -153,12 +170,13 @@ const views = {
         (busy ? progress(d) : '') +
         (d && d.status === 'failed' && !gone ? `<p class="error">${s.ready ? t('Lần cập nhật gần nhất bị lỗi:') + ' ' : ''}${etr(d.message)}</p>` : '') +
         (d && d.status === 'success' && d.warning && !s.info ? `<p class="error warn">${etr(d.warning)}</p>` : '') +
+        (on ? contentLine(s) : '') +
         `<div class="acts">` + (
           busy ? btn('log', d.id, t('Xem nhật ký')) :
           gone ? '' :
           !s.ready ? btn('retry', d.id, t('Thử lại'), 'primary') + btn('log', d.id, t('Xem nhật ký')) :
           s.status === 'STOPPED' ? btn('start', s.id, t('Bật máy'), 'primary') :
-          btn('play', s.id, t('Vào chơi'), 'primary', !on) + btn('restart', s.id, t('Khởi động lại game'), '', !on) + btn('update', s.id, t('Cập nhật'), '', !on) +
+          btn('play', s.id, t('Vào chơi'), 'primary', !on) + btn('restart', s.id, t('Khởi động lại game'), '', !on) + btn('update', s.id, t('Cập nhật'), '', !on) + (on && behind(s.id).length ? btn('content', s.id, t('Cập nhật plugin')) : '') +
           btn('stop', s.id, t('Tắt máy'), '', !on)) +
         `<span class="push"></span>${btn('delete', s.id, gone ? t('Bỏ khỏi danh sách') : t('Xoá server'), 'ghost del')}</div></article>`;
     }).join('');
@@ -183,7 +201,7 @@ const views = {
     const RES = {success: ['ok', t('Thành công')], failed: ['bad', t('Lỗi')], cancelled: ['off', t('Đã huỷ')], running: ['warn', t('Đang chạy')]};
     const rows = S.deploys.map(d => {
       const [c, label] = RES[d.status], end = d.ended_at ? new Date(d.ended_at) : new Date();
-      return `<tr><td class="nowrap">${when(d.started_at)}<small>${d.kind === 'update' ? t('Cập nhật') : d.kind === 'adopt' ? t('Nhận quản lý') : t('Tạo mới')}, ${span(end - new Date(d.started_at))}</small></td>
+      return `<tr><td class="nowrap">${when(d.started_at)}<small>${d.kind === 'update' ? t('Cập nhật') : CONTENT[d.kind] ? t('Cập nhật %s', CONTENT[d.kind]) : d.kind === 'adopt' ? t('Nhận quản lý') : t('Tạo mới')}, ${span(end - new Date(d.started_at))}</small></td>
         <td>${esc(d.server_name)}<small>${esc(d.ip) || t('Chưa có địa chỉ')}, ${etr(d.spec)}</small></td>
         <td><span class="state ${c}">${label}</span>${d.status === 'failed' || d.warning ? `<small>${etr(d.status === 'failed' ? d.message : d.warning)}</small>` : ''}</td>
         <td class="r nowrap">${d.billed_from ? `<span class="num">≈ ${vnd(d.cost)}</span><small>${d.machine_gone_at ? t('Máy đã xoá') : t('Vẫn đang tính')}</small>` : '<span class="muted">–</span>'}</td>
@@ -204,9 +222,12 @@ const views = {
       <section class="card"><h2>${t('Hiển thị')}</h2><dl class="rows mid-rows"><dt>${t('Ngôn ngữ')}</dt><dd>${langSeg(true)}</dd><dt>${t('Giao diện')}</dt><dd>${themeSeg(true)}</dd></dl></section>
       <section class="card"><h2>${t('Phiên bản')}</h2><dl class="rows"><dt>${t('Đang dùng')}</dt><dd>v${esc(S.update.version)}</dd>
       <dt>${t('Bản mới nhất')}</dt><dd>${S.update.news.length ? 'v' + esc(S.update.news[0].version) : new Date(S.update.checked_at).getFullYear() > 2000 ? t('Bạn đang dùng bản mới nhất.') : t('Chưa kiểm tra được')}</dd>
-      ${new Date(S.update.checked_at).getFullYear() > 2000 ? `<dt>${t('Lần kiểm tra gần nhất')}</dt><dd>${when(S.update.checked_at)}</dd>` : ''}</dl>
+      ${new Date(S.update.checked_at).getFullYear() > 2000 ? `<dt>${t('Lần kiểm tra gần nhất')}</dt><dd>${when(S.update.checked_at)}</dd>` : ''}
+      ${headRow('plugins')}${headRow('fastdl')}
+      <dt>${t('Khi có plugin, FastDL mới')}</dt><dd>${seg('auto', PREFS.manual_content ? 'off' : 'on', [['on', t('Tự cập nhật'), t('Tự cập nhật')], ['off', t('Để tôi tự bấm'), t('Để tôi tự bấm')]])}</dd></dl>
+      <p class="hint">${t('App kiểm tra cả ba mỗi lần mở và 6 giờ một lần. FastDL được cập nhật ngay, plugin thì chờ lúc không có ai chơi vì phải khởi động lại game.')}</p>
       ${S.update.error ? `<p class="hint">${etr(S.update.error)}</p>` : ''}
-      <div class="acts">${S.update.news.length ? btn('update-open', '', t('Tải bản mới'), 'primary') : ''}${btn('update-check', '', t('Kiểm tra bản mới'), '', !S.update.enabled)}${btn('news', '', t('Nhật ký cập nhật'))}</div></section>`;
+      <div class="acts">${S.update.news.length ? btn('update-open', '', t('Tải bản mới'), 'primary') : ''}${btn('update-check', '', t('Kiểm tra bản mới'), '', !S.update.enabled && !S.content.enabled)}${btn('news', '', t('Nhật ký cập nhật'))}</div></section>`;
   },
 
   hello() {
@@ -537,7 +558,7 @@ const acts = {
   'update-later'() { later = S.update.news[0].version; drawUpdate(); },
   async 'update-check'() {
     await api('POST', '/api/update/check'); later = ''; await load();
-    if (!S.update.news.length) toast(t('Bạn đang dùng bản mới nhất.'));
+    if (!S.update.news.length) toast(S.update.enabled ? t('Bạn đang dùng bản mới nhất.') : t('Đã kiểm tra xong.'));
   },
   'copy-pay': copy,
   'topup-open': id => api('POST', `/api/topup/${id}/open`),
@@ -545,6 +566,10 @@ const acts = {
   play: id => api('POST', `/api/servers/${id}/play`).then(() => toast(t('Đang mở game qua Steam…'))),
   update: id => confirmBox({title: t('Cập nhật server?'), body: `<p>${t('Tải bản mới nhất của game và plugin. Server ngừng chơi trong suốt lúc cập nhật, có thể khá lâu nếu game có bản mới.')}</p><p>${t('Cấu hình đã chỉnh, plugin đã tắt hoặc tự thêm và addon đều được giữ lại.')}</p>`,
     go: t('Cập nhật'), done: t('Đã bắt đầu cập nhật.'), run: () => api('POST', `/api/servers/${id}/update`)}),
+  content: id => confirmBox({title: t('Cập nhật plugin?'), body: `<p>${t('Lấy bản mới từ GitHub. Nếu có plugin mới thì game phải khởi động lại, ai đang chơi sẽ bị ngắt vài phút. Cấu hình đã chỉnh và plugin bạn tự thêm được giữ lại.')}</p>`
+    + behind(id).map(([k, v]) => `<h3>${k === 'plugins' ? t('Plugin') : 'FastDL'}</h3><ul>${v.news.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${v.news.length > 8 ? `<p class="hint">${t('và %s thay đổi khác', v.news.length - 8)}</p>` : ''}`).join(''),
+    go: t('Cập nhật'), done: t('Đã bắt đầu cập nhật.'), run: () => api('POST', `/api/servers/${id}/content`)}),
+  async auto(v) { PREFS.manual_content = v === 'off'; render(); await savePrefs({manual_content: PREFS.manual_content}); },
   delete(id) {
     const s = S.servers.find(x => x.id === id), gone = s.status === 'GONE' || !(s.has_machine || s.maybe_machine);
     confirmBox({title: gone ? t('Bỏ %s khỏi danh sách?', s.name) : t('Xoá %s?', s.name), danger: true, typeName: s.name, go: gone ? t('Bỏ khỏi danh sách') : t('Xoá vĩnh viễn'), done: t('Đã xoá. Lịch sử deploy vẫn được giữ.'),

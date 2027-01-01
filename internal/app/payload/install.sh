@@ -3,7 +3,8 @@
 # (systemd-run) nên app trên Windows có thể tắt giữa chừng.
 #
 # Đầu vào : ./install.env (RUN_ID, SERVER_NAME, SERVER_PASSWORD, ADMIN_IDS, PUBLIC_IP,
-#           GAME_DISK = ổ lưu trữ vừa gắn vào máy, rỗng nếu không có)
+#           GAME_DISK = ổ lưu trữ vừa gắn vào máy, rỗng nếu không có,
+#           ONLY = "sourcemod", "fastdl" hoặc cả hai: chỉ cập nhật phần đó, rỗng là cài đầy đủ)
 # Đầu ra  : ./state (RUN/STEP/RESULT/MSG), ./disk (tình trạng ổ lưu trữ) và ./install.log
 # Mọi bước đều chạy lại được: hỏng ở đâu, bấm "Thử lại" là chạy tiếp.
 set -uo pipefail
@@ -33,6 +34,9 @@ retry() { # $1=số lần, phần còn lại là lệnh
   done
   return 1
 }
+has() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
+revive() { [ -z "${ONLY:-}" ] || systemctl start l4d2; } # cập nhật nội dung bị lỗi: bật lại game vừa dừng
+. ./content.sh
 . ./disk.sh
 trap disk_close EXIT
 rm -f disk
@@ -74,6 +78,10 @@ ufw allow 80/tcp    >/dev/null
 ufw allow 27015/udp >/dev/null
 ufw allow 27015/tcp >/dev/null
 ufw --force enable  >/dev/null || fail "Không bật được tường lửa."
+
+if [ -n "${ONLY:-}" ]; then # chỉ cập nhật nội dung: không đụng tới game
+  [ -x "$L4D2_DIR/srcds_run" ] || fail "Máy chủ chưa có game. Bấm Cập nhật ở trang Server để cài lại."
+else
 
 # ---------------------------------------------------------------- steamcmd
 step steamcmd "Cài SteamCMD"
@@ -126,12 +134,20 @@ if [ -e moi-tai ] && disk_mounted; then
 fi
 rm -f moi-tai
 disk_close
+fi
 
 # ---------------------------------------------------------------- sourcemod
+if has sourcemod; then
 step sourcemod "Cài SourceMod và plugin"
 KEEP="$BASE/keep"; . "$BASE/keep.sh"
+if [ -n "${ONLY:-}" ]; then # tải về trước, mạng lỗi thì game vẫn chạy bản cũ
+  repo=$(rev_repo plugins)
+  [ ! -d "$repo/.git" ] || retry 3 git -C "$repo" fetch origin || fail "Không tải được plugin mới từ GitHub. Server vẫn chạy bản cũ."
+  systemctl stop l4d2 2>/dev/null
+fi
+rev_begin plugins
 config_save
-retry 3 bash "$BASE/scripts/setup_sourcemod.sh" || fail "Không cài được SourceMod/plugin."
+retry 3 bash "$BASE/scripts/setup_sourcemod.sh" || { revive; fail "Không cài được SourceMod/plugin."; }
 config_restore
 plugin_apply
 mkdir -p "$GAME/addons/sourcemod/configs/hostname"
@@ -143,11 +159,22 @@ touch "$admins"; [ -z "$(tail -c1 "$admins")" ] || echo >> "$admins"
 for id in $ADMIN_IDS; do
   grep -qF "\"$id\"" "$admins" || printf '"%s" "99:z"\n' "$id" >> "$admins"
 done
+rev_done plugins
+fi
 
 # ---------------------------------------------------------------- fastdl
+if has fastdl; then
 step fastdl "Cài máy chủ tải nội dung (FastDL)"
+rev_begin fastdl
 FASTDL_HOST="$PUBLIC_IP" FASTDL_URL="http://$PUBLIC_IP/fastdl/left4dead2" FASTDL_MODULES=fortnite_dances \
-  retry 3 bash "$BASE/scripts/setup_fastdl.sh" || fail "Không cài được FastDL."
+  retry 3 bash "$BASE/scripts/setup_fastdl.sh" || { ! has sourcemod || revive; fail "Không cài được FastDL."; }
+rev_done fastdl
+fi
+if ! has sourcemod; then # chỉ FastDL: khỏi khởi động lại game
+  write_state ok "Hoàn tất"
+  echo "=== XONG"
+  exit 0
+fi
 
 # Bộ đo cho tab Theo dõi. Hỏng thì server vẫn chạy bình thường, bấm cài lại trong app được.
 (. "$BASE/metrics.sh"; metrics_setup "$BASE") || echo "Chưa cài được bộ đo, bỏ qua."

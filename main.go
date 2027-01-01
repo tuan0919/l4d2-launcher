@@ -45,7 +45,7 @@ func main() {
 			return
 		}
 	}
-	a, err := app.New(app.Options{Dir: *dir, APIBase: *apiBase, OpenURL: openURL, OnTheme: titleBar, UpdateRepo: app.UpdateRepo})
+	a, err := app.New(app.Options{Dir: *dir, APIBase: *apiBase, OpenURL: openURL, OnTheme: titleBar, UpdateRepo: app.UpdateRepo, ContentAPI: app.ContentAPI})
 	if err != nil {
 		fatal(err)
 	}

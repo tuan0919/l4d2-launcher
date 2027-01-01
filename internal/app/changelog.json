@@ -1,5 +1,44 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2027-01-01",
+    "important": false,
+    "vi": [
+      "Mỗi lần mở, app kiểm tra bản mới của cả ba: app, plugin và nội dung FastDL.",
+      "Có commit mới trên GitHub thì app tự đưa plugin và FastDL mới lên server. FastDL cập nhật ngay, plugin chờ lúc không có ai chơi. Tắt tự động được ở trang Tài khoản.",
+      "Server hiện rõ đang chậm hơn GitHub bao nhiêu thay đổi, và có nút Cập nhật plugin để lấy về ngay mà không phải tải lại game."
+    ],
+    "en": [
+      "Every time it opens, the app checks for new versions of all three: the app, the plugins and the FastDL content.",
+      "When GitHub has new commits, the app puts the new plugins and FastDL content on your server by itself. FastDL updates at once; plugins wait until nobody is playing. You can turn this off on the Account page.",
+      "Each server shows how many changes it is behind GitHub, with an Update plugins button to get them now without downloading the game again."
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2027-01-01",
+    "important": false,
+    "vi": [
+      "Tab Theo dõi luôn hiện khung biểu đồ, và vẽ ngay từ những số đo đầu tiên thay vì chờ đủ dữ liệu.",
+      "Nói rõ lý do khi GitHub chưa có bản phát hành để so sánh, thay vì báo lỗi HTTP 404."
+    ],
+    "en": [
+      "The Monitor tab always shows its charts and draws them from the first few readings instead of waiting for more data.",
+      "Says plainly when GitHub has no release to compare with, instead of showing an HTTP 404 error."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2027-01-01",
+    "important": false,
+    "vi": [
+      "Tab Theo dõi mới: xem CPU, RAM, mạng, tickrate, người chơi và log theo thời gian thực, kèm biểu đồ 7 ngày. Server đang có thì bấm Cài bộ đo một lần."
+    ],
+    "en": [
+      "New Monitor tab: CPU, RAM, network, tickrate, players and logs in real time, with 7 days of charts. For a server you already have, press Install monitor once."
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2027-01-01",
     "important": true,
@@ -7,14 +46,12 @@
       "Bản đầu tiên có đánh số phiên bản. Từ giờ app tự kiểm tra bản mới và báo cho bạn.",
       "Tạo server: tự chọn dòng máy, số vCPU, RAM và ổ đĩa, xem giá ngay khi chỉnh. Ba gói có sẵn vẫn còn.",
       "Nạp tiền: nhập số tiền bất kỳ, gõ tắt được (150k, 1,5tr), hoặc nhập số ngày muốn chạy để app tính giúp.",
-      "Tab Theo dõi mới: xem CPU, RAM, mạng, tickrate, người chơi và log theo thời gian thực, kèm biểu đồ 7 ngày. Server đang có thì bấm Cài bộ đo một lần.",
       "Có nhật ký cập nhật, xem ở trang Tài khoản."
     ],
     "en": [
       "First numbered version. From now on the app checks for new versions and tells you.",
       "New server: pick the machine line, vCPUs, RAM and disk yourself and see the price as you adjust. The three ready-made plans are still there.",
       "Top up: enter any amount, use shorthand (150k, 1.5m), or enter how many days you want to run and the app works it out.",
-      "New Monitor tab: CPU, RAM, network, tickrate, players and logs in real time, with 7 days of charts. For a server you already have, press Install monitor once.",
       "There is now a changelog, on the Account page."
     ]
   }
